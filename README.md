@@ -1,16 +1,16 @@
-# CC Audio Downloader
+# YouTube Audio Downloader
 
-CC Audio Downloader is a personal Streamlit app for saving audio from Creative Commons YouTube videos. Paste a video URL, check its license, and choose the original audio or a 64, 128, or 320 kbps MP3.
+YouTube Audio Downloader is a personal Streamlit app for saving audio from publicly accessible YouTube videos. Paste a video URL and select Original audio, MP3, M4A (AAC), Opus, FLAC, or WAV.
 
-The app allows a download only if YouTube's license field explicitly says Creative Commons. A standard, missing, or unknown license blocks the file. This keeps downloads limited to videos whose creators enabled reuse. The app checks the current license again before transferring any audio and gives you attribution to copy. [YouTube license types](https://support.google.com/youtube/answer/2797468)
+The app displays the reported license and provides attribution to copy. Only save audio you have permission to download. A video being publicly accessible does not establish permission to reuse it. [YouTube license types](https://support.google.com/youtube/answer/2797468)
 
-**Screenshots** · Add a screenshot of the license check and download controls here.
+**Screenshots** · Add a screenshot of the video details and download controls here.
 
 ## Local setup
 
 Use Python 3.11 or newer to get current Streamlit and yt-dlp releases. The source uses Python 3.10 syntax, but pip on Python 3.10 can only install older releases, which may stop working with YouTube. The requirements include yt-dlp's official YouTube support and Deno extras on supported desktop and cloud platforms.
 
-Install FFmpeg for MP3 conversion. Both `ffmpeg` and `ffprobe` should be on your `PATH`.
+Install FFmpeg for format conversion. Both `ffmpeg` and `ffprobe` should be on your `PATH`.
 
 | OS | Install FFmpeg |
 | --- | --- |
@@ -19,7 +19,7 @@ Install FFmpeg for MP3 conversion. Both `ffmpeg` and `ffprobe` should be on your
 | Ubuntu or Debian | `sudo apt install ffmpeg` |
 | Fedora | `sudo dnf install ffmpeg-free` |
 
-Check with `ffmpeg -version` and `ffprobe -version`. Original audio keeps its source format. If YouTube has no M4A stream, the file keeps its original extension and MIME type.
+Check with `ffmpeg -version` and `ffprobe -version`. Original audio preserves the source stream and its file type. MP3 offers 64, 96, 128, 160, 192, 224, 256, and 320 kbps. WAV and FLAC preserve the available source quality and can require more memory during download preparation.
 
 ### macOS or Linux
 
@@ -54,7 +54,7 @@ python -m pytest -m "not live"
 RUN_LIVE=1 python -m pytest -m live -v -rx
 ```
 
-In PowerShell, set `$env:RUN_LIVE = '1'` on its own line before running the live command. The live tests use Justin Bieber's official “Sorry” for the block check and Marcelo Fernandez Music's “1 Minute Soft Piano Music” for the download checks. A YouTube IP or bot block is reported as `XFAIL` with the reason `BLOCKED BY YOUTUBE (IP/bot check)`.
+In PowerShell, set `$env:RUN_LIVE = '1'` on its own line before running the live command. The live tests read metadata for Justin Bieber's official “Sorry” and use Marcelo Fernandez Music's “1 Minute Soft Piano Music” for all audio downloads. A YouTube IP or bot block is reported as `XFAIL` with the reason `BLOCKED BY YOUTUBE (IP/bot check)`.
 
 ## Deploy on Streamlit Community Cloud
 
@@ -67,9 +67,9 @@ In PowerShell, set `$env:RUN_LIVE = '1'` on its own line before running the live
 ## Known limitations
 
 - YouTube can block cloud servers, including Streamlit Community Cloud, with an IP or bot check. If this happens, try the app on a laptop or old PC on your home network. An Android phone using Termux is another option if the Python dependencies, Deno, and FFmpeg are available for that setup. A Cloudflare Tunnel can optionally expose the locally running **Streamlit UI** for remote access.
-- A reuse statement in a description cannot substitute for the YouTube license field. If YouTube does not supply the field, downloads stay blocked.
+- The app needs a publicly accessible video with an audio-only stream. Private, restricted, unavailable, or currently live videos are unsupported.
 - The password gate and preparation limit are per session. Prepared audio is stored in server memory while it is offered for download, so larger files and multiple sessions use more memory.
 
 ## License and use
 
-The project code is released under the [MIT License](LICENSE). This app is for personal use, accepts only Creative Commons videos, and is independent of YouTube. Follow the video's license terms and give attribution when you reuse the audio.
+The project code is released under the [MIT License](LICENSE). This app is for personal use and is independent of YouTube. Follow YouTube’s terms and the video's license. Give attribution if the license requires it.

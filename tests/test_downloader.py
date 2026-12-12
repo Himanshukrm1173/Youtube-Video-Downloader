@@ -19,7 +19,6 @@ from downloader import (
     DownloadError,
     FFmpegMissingError,
     InvalidUrlError,
-    NotAllowedError,
     VideoUnavailableError,
     cleanup,
     download_audio,
@@ -90,7 +89,7 @@ def test_reject_invalid_url(url):
     (CC_LICENSE, True), ("CREATIVE COMMONS", True),
     ("Standard YouTube License", False), (None, False), ("", False), ("unknown", False),
 ])
-def test_creative_commons_rule(license_name, allowed):
+def test_creative_commons_label(license_name, allowed):
     assert is_creative_commons(license_name) is allowed
 
 
@@ -112,17 +111,28 @@ def test_fetch_info_reads_metadata_only(ydl):
 
 
 @pytest.mark.parametrize("license_name", ["Standard YouTube License", None, "", "unknown"])
-def test_download_blocks_non_cc_before_calling_yt_dlp_download(ydl, temp_root, license_name):
-    client, _ = ydl
-    client.extract_info.return_value = metadata(license=license_name)
-    with pytest.raises(NotAllowedError):
-        download_audio(CC_URL, "m4a")
-    client.extract_info.assert_called_once_with(CC_URL, download=False)
-    client.download.assert_not_called()
-    assert not temp_root.exists()
+def test_accessible_video_can_download_with_any_license(ydl, temp_root, license_name):
+    client, factory = ydl
+
+    def extract(_, *, download):
+        info = metadata(license=license_name, availability="public")
+        if download:
+            settings = factory.call_args.args[0]
+            settings["match_filter"](info, incomplete=False)
+            Path(settings["outtmpl"].replace("%(ext)s", "m4a")).write_bytes(b"test audio")
+        return info
+
+    client.extract_info.side_effect = extract
+    result = download_audio(CC_URL, "m4a")
+    try:
+        assert result.path.is_file() and result.video.license == license_name
+        assert [call.kwargs["download"] for call in client.extract_info.call_args_list] == [False, True]
+    finally:
+        cleanup(result.path)
+    assert not list(temp_root.iterdir())
 
 
-@pytest.mark.parametrize("changes", [{"license": None}, {"duration": MAX_DURATION_MIN * 60 + 1}])
+@pytest.mark.parametrize("changes", [{"availability": "private"}, {"duration": MAX_DURATION_MIN * 60 + 1}])
 def test_rechecks_final_extraction_before_media_transfer(monkeypatch, temp_root, changes):
     updated = metadata(**changes)
     updated["formats"][0]["__needs_testing"] = True
@@ -130,8 +140,7 @@ def test_rechecks_final_extraction_before_media_transfer(monkeypatch, temp_root,
     transfer = Mock()
     monkeypatch.setattr(YoutubeIE, "_real_extract", extractor)
     monkeypatch.setattr(downloader.YoutubeDL, "dl", transfer)
-    expected = NotAllowedError if "license" in changes else VideoUnavailableError
-    with pytest.raises(expected):
+    with pytest.raises(VideoUnavailableError):
         download_audio(CC_URL, "m4a")
     assert extractor.call_count == 2
     transfer.assert_not_called()
@@ -191,11 +200,16 @@ def test_mp3_requires_ffmpeg(ydl, monkeypatch):
     ("m4a", None, "webm", "audio/webm"),
     ("mp3", 64, "mp3", "audio/mpeg"),
     ("mp3", 128, "mp3", "audio/mpeg"),
+    ("mp3", 224, "mp3", "audio/mpeg"),
     ("mp3", 320, "mp3", "audio/mpeg"),
+    ("aac", None, "m4a", "audio/mp4"),
+    ("opus", None, "opus", "audio/ogg"),
+    ("flac", None, "flac", "audio/flac"),
+    ("wav", None, "wav", "audio/wav"),
 ])
 def test_download_options_and_cleanup(ydl, temp_root, monkeypatch, mode, bitrate, extension, mime):
     client, factory = ydl
-    monkeypatch.setattr(shutil, "which", lambda tool: tool if mode == "mp3" else None)
+    monkeypatch.setattr(shutil, "which", lambda tool: tool if mode != "m4a" else None)
 
     def extract(_, *, download):
         info = metadata()
@@ -214,9 +228,10 @@ def test_download_options_and_cleanup(ydl, temp_root, monkeypatch, mode, bitrate
             assert "postprocessors" not in settings
         else:
             assert settings["format"] == "bestaudio"
-            assert settings["postprocessors"] == [{
-                "key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": str(bitrate),
-            }]
+            expected = {"key": "FFmpegExtractAudio", "preferredcodec": "m4a" if mode == "aac" else mode}
+            if mode == "mp3":
+                expected["preferredquality"] = str(bitrate)
+            assert settings["postprocessors"] == [expected]
         assert result.filename == f"Test track.{extension}" and result.mime == mime
         assert result.path.is_file() and result.size_bytes == len(b"test audio")
     finally:
@@ -234,7 +249,7 @@ def test_startup_sweep_only_deletes_owned_stale_directories(temp_root):
     assert {entry.name for entry in temp_root.iterdir()} == {"audio-fresh", "unrelated"}
 
 
-def test_ui_blocks_non_cc(ydl):
+def test_ui_shows_options_when_license_is_missing(ydl):
     client, _ = ydl
     client.extract_info.return_value = metadata(license=None)
     app = AppTest.from_file(str(APP_PATH))
@@ -243,8 +258,9 @@ def test_ui_blocks_non_cc(ydl):
     app.text_input[0].set_value(CC_URL)
     app.button[0].click().run()
     assert not app.exception
-    assert any("Not Creative Commons - download blocked" in item.value for item in app.markdown)
-    assert not app.radio and not app.get("download_button")
+    assert any("Not reported by YouTube" in item.value for item in app.text)
+    assert app.selectbox[0].options == ["Original audio (no conversion)", "MP3", "M4A (AAC)", "Opus", "FLAC", "WAV"]
+    assert not app.get("download_button")
 
 
 def test_ui_prepares_audio_and_limits_downloads(monkeypatch, tmp_path):
@@ -261,7 +277,9 @@ def test_ui_prepares_audio_and_limits_downloads(monkeypatch, tmp_path):
     app.run()
     app.text_input[0].set_value(CC_URL)
     app.button[0].click().run()
-    assert app.radio[0].value == 128
+    assert app.selectbox[0].value == "mp3"
+    assert app.selectbox[1].value == 128
+    assert len(app.selectbox[1].options) == 8
     app.button[1].click().run()
     assert not app.exception and app.get("download_button")
     assert not path.exists() and CC_URL in app.code[0].value
@@ -297,13 +315,11 @@ def live_request():
 @pytest.mark.live
 @pytest.mark.skipif(os.environ.get("RUN_LIVE") != "1", reason="Set RUN_LIVE=1 to contact YouTube")
 class TestLive:
-    def test_block_standard_video(self, record_property):
+    def test_read_standard_video_info(self, record_property):
         with live_request():
             video = fetch_info(BLOCK_URL)
             assert not video.is_cc
             record_property("reported_license", video.license or "missing")
-            with pytest.raises(NotAllowedError):
-                download_audio(BLOCK_URL, "m4a")
 
     def test_allow_cc_video(self, record_property):
         with live_request():
@@ -321,7 +337,7 @@ class TestLive:
         finally:
             cleanup(result.path)
 
-    @pytest.mark.parametrize("bitrate", [128, 64])
+    @pytest.mark.parametrize("bitrate", [128, 64, 224])
     def test_mp3_bitrate(self, bitrate, record_property):
         if not all(shutil.which(tool) for tool in ("ffmpeg", "ffprobe")):
             pytest.skip("Install FFmpeg and ffprobe using the instructions in README.md")
@@ -344,3 +360,23 @@ class TestLive:
     def test_invalid_url(self):
         with pytest.raises(InvalidUrlError, match="Enter a valid YouTube video URL"):
             fetch_info("https://example.org/non-youtube-video")
+
+    @pytest.mark.parametrize(("mode", "extension", "codec"), [
+        ("aac", ".m4a", "aac"), ("opus", ".opus", "opus"),
+        ("flac", ".flac", "flac"), ("wav", ".wav", "pcm_s16le"),
+    ])
+    def test_converted_audio_codec(self, mode, extension, codec):
+        if not all(shutil.which(tool) for tool in ("ffmpeg", "ffprobe")):
+            pytest.skip("Install FFmpeg and ffprobe using the instructions in README.md")
+        with live_request():
+            result = download_audio(CC_URL, mode)
+        try:
+            assert result.path.suffix == extension
+            assert result.path.stat().st_size == result.size_bytes > 0
+            output = subprocess.check_output([
+                "ffprobe", "-v", "error", "-show_entries", "stream=codec_name,codec_type",
+                "-of", "csv=p=0", str(result.path),
+            ], text=True, timeout=15)
+            assert output.strip() == f"{codec},audio"
+        finally:
+            cleanup(result.path)

@@ -1,4 +1,4 @@
-"""Read YouTube licenses and prepare audio for verified Creative Commons videos."""
+"""Read YouTube video metadata and prepare audio from public videos."""
 
 import logging
 import math
@@ -21,13 +21,22 @@ TEMP_ROOT = Path(tempfile.gettempdir()) / f"cc-audio-downloader-{getattr(os, 'ge
 TEMP_PREFIX = "audio-"
 TEMP_MAX_AGE_SECONDS = 3600
 INVALID_URL = "Enter a valid YouTube video URL."
-LICENSE_BLOCKED = "Only Creative Commons videos can be downloaded."
 BOT_CHECK = (
     "YouTube blocked this request (IP/bot check). This usually happens on cloud servers. "
     "Try running the app on your own laptop or home network."
 )
 UNAVAILABLE = "This video is private, unavailable, or restricted. Try a public YouTube video."
-FFMPEG_MISSING = "MP3 needs ffmpeg and ffprobe. Install FFmpeg and add it to PATH. See the README or choose M4A."
+FFMPEG_MISSING = (
+    "Audio conversion needs ffmpeg and ffprobe. Install FFmpeg and add it to PATH, or choose Original audio."
+)
+MP3_BITRATES = (64, 96, 128, 160, 192, 224, 256, 320)
+CONVERSIONS = {
+    "mp3": ("mp3", ".mp3"),
+    "aac": ("m4a", ".m4a"),
+    "opus": ("opus", ".opus"),
+    "flac": ("flac", ".flac"),
+    "wav": ("wav", ".wav"),
+}
 AUDIO_MIMES = {
     ".m4a": "audio/mp4", ".mp4": "audio/mp4", ".mp3": "audio/mpeg",
     ".webm": "audio/webm", ".opus": "audio/ogg", ".ogg": "audio/ogg",
@@ -42,10 +51,6 @@ class DownloadError(Exception):
 
 class InvalidUrlError(DownloadError):
     """The input is not a supported single-video URL."""
-
-
-class NotAllowedError(DownloadError):
-    """The video lacks an explicit Creative Commons license."""
 
 
 class VideoUnavailableError(DownloadError):
@@ -123,7 +128,7 @@ def validate_url(url: str) -> str:
 
 
 def is_creative_commons(license_str: str | None) -> bool:
-    """Allow only a license that explicitly contains Creative Commons."""
+    """Identify metadata that explicitly reports a Creative Commons license."""
     return isinstance(license_str, str) and "creative commons" in license_str.casefold()
 
 
@@ -267,26 +272,23 @@ def sweep_stale_downloads() -> None:
 
 
 def download_audio(url: str, mode: str, bitrate: int | str | None = None) -> AudioDownload:
-    """Verify the current license, then prepare one audio file in a fresh directory."""
+    """Prepare audio for a public video, preserving the stream in legacy mode 'm4a'."""
     url = validate_url(url)
-    if mode not in {"m4a", "mp3"}:
-        raise DownloadError("Choose original audio or MP3.")
+    original = mode == "m4a"
+    if not original and mode not in CONVERSIONS:
+        raise DownloadError("Choose original audio, MP3, M4A (AAC), Opus, FLAC, or WAV.")
     quality = "128" if bitrate is None else str(bitrate)
-    if mode == "mp3" and quality not in {"64", "128", "320"}:
-        raise DownloadError("Choose MP3 at 64, 128, or 320 kbps.")
+    if mode == "mp3" and quality not in map(str, MP3_BITRATES):
+        choices = ", ".join(map(str, MP3_BITRATES))
+        raise DownloadError(f"Choose an MP3 bitrate from {choices} kbps.")
 
-    video = fetch_info(url)
-    if not video.is_cc:
-        raise NotAllowedError(LICENSE_BLOCKED)
-    if mode == "mp3" and not all(shutil.which(tool) for tool in ("ffmpeg", "ffprobe")):
+    fetch_info(url)
+    if not original and not all(shutil.which(tool) for tool in ("ffmpeg", "ffprobe")):
         raise FFmpegMissingError(FFMPEG_MISSING)
 
-    def check_license(info: dict[str, Any], *, incomplete: bool) -> None:
-        # Also check the final extraction, before yt-dlp opens a media stream.
+    def check_video(info: dict[str, Any], *, incomplete: bool) -> None:
         if not incomplete:
             info = _single_video(info, url)
-            if not is_creative_commons(info.get("license")):
-                raise NotAllowedError(LICENSE_BLOCKED)
             _check_duration(info.get("duration"), info.get("live_status"))
 
     TEMP_ROOT.mkdir(mode=0o700, exist_ok=True)
@@ -294,16 +296,19 @@ def download_audio(url: str, mode: str, bitrate: int | str | None = None) -> Aud
         raise DownloadError("The temporary audio directory could not be opened safely.")
     folder = Path(tempfile.mkdtemp(prefix=TEMP_PREFIX, dir=TEMP_ROOT))
     try:
-        options = {"outtmpl": str(folder / "audio.%(ext)s"), "match_filter": check_license}
-        if mode == "m4a":
+        options = {"outtmpl": str(folder / "audio.%(ext)s"), "match_filter": check_video}
+        expected_ext = None
+        if original:
             options.update(format="bestaudio[ext=m4a]/bestaudio", fixup="never", hls_prefer_native=True)
         else:
-            options.update(format="bestaudio", postprocessors=[{
-                "key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": quality,
-            }])
+            codec, expected_ext = CONVERSIONS[mode]
+            conversion = {"key": "FFmpegExtractAudio", "preferredcodec": codec}
+            if mode == "mp3":
+                conversion["preferredquality"] = quality
+            options.update(format="bestaudio", postprocessors=[conversion])
         info = _extract(url, download=True, **options)
         outputs = [file for file in folder.iterdir() if file.stem == "audio" and file.is_file()
-                   and file.suffix in AUDIO_MIMES and (mode != "mp3" or file.suffix == ".mp3")]
+                   and file.suffix in AUDIO_MIMES and (expected_ext is None or file.suffix == expected_ext)]
         if len(outputs) != 1 or (size := outputs[0].stat().st_size) == 0:
             raise DownloadError("A complete audio file could not be created. Try another format.")
         source = outputs[0]
