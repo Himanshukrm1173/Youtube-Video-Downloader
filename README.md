@@ -1,5 +1,7 @@
 # YouTube Audio Downloader
-https://anadownloader.streamlit.app/
+
+- [Phone app](https://bronze-reason-eggnog.ngrok-free.dev/) works while the host Mac is awake and online. If ngrok shows its first-visit screen, choose **Visit Site**.
+- [Streamlit Community Cloud app](https://anadownloader.streamlit.app/)
 
 YouTube Audio Downloader is a personal Streamlit app for saving audio from publicly accessible YouTube videos. Paste a video URL and select Original audio, MP3, M4A (AAC), Opus, FLAC, or WAV.
 
