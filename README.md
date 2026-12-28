@@ -1,6 +1,7 @@
 # YouTube Audio Downloader
 
-- [Phone app](https://bronze-reason-eggnog.ngrok-free.dev/) works while the host Mac is awake and online. If ngrok shows its first-visit screen, choose **Visit Site**.
+- [Open the phone app](https://himanshukrm1173.github.io/Youtube-Video-Downloader/) while the host Mac is awake, online and signed in. Bookmark this GitHub Pages link. The Cloudflare address it opens changes when the tunnel restarts.
+- [Backup phone link](https://bronze-reason-eggnog.ngrok-free.dev/). If ngrok shows its first-visit screen, choose **Visit Site**.
 - [Streamlit Community Cloud app](https://anadownloader.streamlit.app/)
 
 YouTube Audio Downloader is a personal Streamlit app for saving audio from publicly accessible YouTube videos. Paste a video URL and select Original audio, MP3, M4A (AAC), Opus, FLAC, or WAV.
@@ -76,3 +77,9 @@ In PowerShell, set `$env:RUN_LIVE = '1'` on its own line before running the live
 ## License and use
 
 The project code is released under the [MIT License](LICENSE). This app is for personal use and is independent of YouTube. Follow YouTube’s terms and the video's license. Give attribution if the license requires it.
+
+## Phone access on the host Mac
+
+A local macOS login service starts a Cloudflare Quick Tunnel to the password-protected app on loopback port 8503. It checks the public app and verifies the password prompt and unlock flow before publishing the new HTTPS address in `route.json` on the separate `phone-link` branch. The GitHub Pages site in `docs/` reads that address. The login service and credentials stay on the host Mac. Cloning the repository alone does not enable remote access.
+
+After login or a connection change, allow a few minutes for the new address to resolve, then reopen the bookmarked link. If you see a connection error, reopen the bookmark instead of refreshing an old Cloudflare address. A sleeping Mac, network restrictions, GitHub API limits or a tunnel outage can interrupt access. Cloudflare provides [Quick Tunnels](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/) for testing with no uptime guarantee.
