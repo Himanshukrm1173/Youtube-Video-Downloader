@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Phone access · YouTube Audio Downloader</title>
+<style>
+body{background:#10151c;color:#f4f7fa;font:17px/1.6 system-ui;margin:0}
+main{max-width:30rem;margin:12vh auto;padding:1.5rem}
+small{color:#74eac2;letter-spacing:.12em}h1{line-height:1.15}
+p{color:#bbc6d6}a{color:#85ebcd}button{background:#74eac2;color:#10151c;padding:.8rem 1.3rem;border:0;border-radius:.65rem;font:inherit;font-weight:bold;cursor:pointer}
+</style>
+<main>
+<small>PHONE ACCESS</small>
+<h1>YouTube Audio Downloader</h1>
+<p id="status" role="status">Connecting to your Mac…</p>
+<button onclick="location.reload()">Retry</button>
+<p>Bookmark this page. After a restart, allow a minute for the Mac to reconnect. Keep it awake, online and signed in.</p>
+<a href="https://bronze-reason-eggnog.ngrok-free.dev/">Try the ngrok backup</a>
+</main>
+<script>
+async function connect(){
+  const message = document.getElementById('status')
+  try {
+    const res = await fetch('https://api.github.com/repos/Himanshukrm1173/Youtube-Video-Downloader/contents/route.json?ref=phone-link', {cache:'no-store',signal:AbortSignal.timeout(9000)})
+    if (!res.ok) throw Error()
+    const {url} = JSON.parse(atob((await res.json()).content))
+    if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(url)) throw Error()
+    await fetch(url+'/_stcore/health',{mode:'no-cors',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(9000)})
+    location.replace(url+'/')
+  } catch {
+    message.textContent='Could not reach the phone app. Wait a moment and retry, or use the backup below.'
+  }
+}
+connect()
+</script>
+</html>
