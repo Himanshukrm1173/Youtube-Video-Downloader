@@ -16,7 +16,7 @@ p{color:#bbc6d6}a{color:#85ebcd}button{background:#74eac2;color:#10151c;padding:
 <p id="status" role="status">Connecting to your Mac…</p>
 <button onclick="location.reload()">Retry</button>
 <p>Bookmark this page. After a restart, allow a few minutes for the Mac to reconnect. Keep it awake, online and signed in.</p>
-<a id="ngrok" href="https://bronze-reason-eggnog.ngrok-free.dev/">Open ngrok directly</a>
+<a id="ngrok" target="_blank" rel="noopener" href="https://bronze-reason-eggnog.ngrok-free.dev/">Open ngrok directly</a>
 <p>If ngrok asks, choose <strong>Visit Site</strong>. If a page stays blank, go back and <a href="?cloudflare">try Cloudflare instead</a>.</p>
 </main>
 <script>
@@ -73,8 +73,14 @@ async function connect(attempt = 0) {
       const res = await fetch('https://cdn.ngrok.com/static/js/error.js',
                               {signal:AbortSignal.timeout(5000)})
       if (res.ok && res.headers.get('content-type')?.includes('javascript')) {
-        message.textContent = 'Open ngrok directly below, then choose Visit Site.'
-        if (attempt < 8) setTimeout(() => connect(attempt + 1), 15000)
+        // Cross-site image requests can receive the first-visit HTML even
+        // after a top-level visit. Let ngrok present that page normally.
+        await fetch(ngrok + '/_stcore/health', {
+          mode:'no-cors', credentials:'omit', cache:'no-store',
+          signal:AbortSignal.timeout(5000)
+        })
+        message.textContent = 'Opening ngrok. Choose Visit Site if prompted.'
+        location.assign(ngrok + '/')
         return
       }
     }
@@ -88,6 +94,11 @@ async function connect(attempt = 0) {
     message.textContent = 'Could not reach the app. Check your Mac and retry.'
   }
 }
-connect()
+// Back should leave the recovery controls available, not redirect again.
+if (performance.getEntriesByType('navigation')[0]?.type === 'back_forward') {
+  message.textContent = 'Retry or open a different connection below.'
+} else {
+  connect()
+}
 </script>
 </html>
