@@ -23,11 +23,11 @@ const repo = 'Himanshukrm1173/Youtube-Video-Downloader'
 async function route() {
   const get = url => fetch(url, {cache:'no-store',signal:AbortSignal.timeout(8000)})
   try {
-    const res = await get('https://api.github.com/repos/'+repo+'/contents/route.json?ref=phone-link')
+    const res = await get('https://api.github.com/repos/'+repo+'/contents/route.json?ref=phone-link&t='+Date.now())
     if (!res.ok) throw Error()
     return JSON.parse(atob((await res.json()).content))
   } catch {
-    const res = await get('https://raw.githubusercontent.com/'+repo+'/phone-link/route.json')
+    const res = await get('https://raw.githubusercontent.com/'+repo+'/phone-link/route.json?t='+Date.now())
     if (!res.ok) throw Error()
     return res.json()
   }
