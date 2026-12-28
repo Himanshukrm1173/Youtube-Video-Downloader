@@ -1,7 +1,7 @@
 # YouTube Audio Downloader
 
-- [Open the phone app](https://himanshukrm1173.github.io/Youtube-Video-Downloader/) while the host Mac is awake, online and signed in. Bookmark this GitHub Pages link. The Cloudflare address it opens changes when the tunnel restarts.
-- [Backup phone link](https://bronze-reason-eggnog.ngrok-free.dev/). If ngrok shows its first-visit screen, choose **Visit Site**.
+- [Open the phone app](https://himanshukrm1173.github.io/Youtube-Video-Downloader/) while the host Mac is awake, online and signed in. Bookmark this GitHub Pages link. The bookmark checks the fixed ngrok address and the current Cloudflare address. If ngrok displays its welcome screen, choose **Visit Site**. For a blank screen, go back and select **try Cloudflare instead**.
+- [Direct ngrok link](https://bronze-reason-eggnog.ngrok-free.dev/). If ngrok shows its first-visit screen, choose **Visit Site**.
 - [Streamlit Community Cloud app](https://anadownloader.streamlit.app/)
 
 YouTube Audio Downloader is a personal Streamlit app for saving audio from publicly accessible YouTube videos. Paste a video URL and select Original audio, MP3, M4A (AAC), Opus, FLAC, or WAV.

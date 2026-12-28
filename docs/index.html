@@ -16,7 +16,8 @@ p{color:#bbc6d6}a{color:#85ebcd}button{background:#74eac2;color:#10151c;padding:
 <p id="status" role="status">Connecting to your Mac…</p>
 <button onclick="location.reload()">Retry</button>
 <p>Bookmark this page. After a restart, allow a few minutes for the Mac to reconnect. Keep it awake, online and signed in.</p>
-<a href="https://bronze-reason-eggnog.ngrok-free.dev/">Try the ngrok backup</a>
+<a id="ngrok" href="https://bronze-reason-eggnog.ngrok-free.dev/">Open ngrok directly</a>
+<p>If ngrok asks, choose <strong>Visit Site</strong>. If a page stays blank, go back and <a href="?cloudflare">try Cloudflare instead</a>.</p>
 </main>
 <script>
 const repo = 'Himanshukrm1173/Youtube-Video-Downloader'
@@ -45,15 +46,46 @@ function checkApp(url) {
   })
 }
 
-async function connect(){
-  const message = document.getElementById('status')
+const ngrok = document.getElementById('ngrok').origin
+const message = document.getElementById('status')
+const cloudOnly = new URLSearchParams(location.search).has('cloudflare')
+
+async function cloudflare() {
+  const {url} = await route()
+  if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(url)) throw Error()
+  await checkApp(url)
+  return url
+}
+
+async function connect(attempt = 0) {
+  // Prefer the fixed address when this browser can already load Streamlit.
+  // A new browser may get ngrok's welcome HTML instead of an icon.
+  const fallback = cloudflare().catch(() => null)
   try {
-    const {url} = await route()
-    if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(url)) throw Error()
-    await checkApp(url)
-    location.replace(url+'/')
+    const ready = !cloudOnly && await checkApp(ngrok).then(() => true, () => false)
+    const destination = ready ? ngrok : await fallback
+    if (destination) {
+      location.assign(destination + '/')
+      return
+    }
+    if (!cloudOnly) {
+      // Check the welcome screen dependency without executing third-party JS.
+      const res = await fetch('https://cdn.ngrok.com/static/js/error.js',
+                              {signal:AbortSignal.timeout(5000)})
+      if (res.ok && res.headers.get('content-type')?.includes('javascript')) {
+        message.textContent = 'Open ngrok directly below, then choose Visit Site.'
+        if (attempt < 8) setTimeout(() => connect(attempt + 1), 15000)
+        return
+      }
+    }
   } catch {
-    message.textContent='Could not reach the phone app. Wait a moment and retry, or use the backup below.'
+    // Leave a usable recovery page if either service is blocked.
+  }
+  if (attempt < 8) {
+    message.textContent = 'Waiting for your Mac. Checking again in 15 seconds…'
+    setTimeout(() => connect(attempt + 1), 15000)
+  } else {
+    message.textContent = 'Could not reach the app. Check your Mac and retry.'
   }
 }
 connect()
