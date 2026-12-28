@@ -19,14 +19,38 @@ p{color:#bbc6d6}a{color:#85ebcd}button{background:#74eac2;color:#10151c;padding:
 <a href="https://bronze-reason-eggnog.ngrok-free.dev/">Try the ngrok backup</a>
 </main>
 <script>
+const repo = 'Himanshukrm1173/Youtube-Video-Downloader'
+async function route() {
+  const get = url => fetch(url, {cache:'no-store',signal:AbortSignal.timeout(8000)})
+  try {
+    const res = await get('https://api.github.com/repos/'+repo+'/contents/route.json?ref=phone-link')
+    if (!res.ok) throw Error()
+    return JSON.parse(atob((await res.json()).content))
+  } catch {
+    const res = await get('https://raw.githubusercontent.com/'+repo+'/phone-link/route.json')
+    if (!res.ok) throw Error()
+    return res.json()
+  }
+}
+
+// A disconnected tunnel can return an HTML error with a successful opaque fetch.
+// Require a real Streamlit image before sending the visitor to the tunnel.
+function checkApp(url) {
+  return new Promise((resolve, reject) => {
+    const icon = new Image()
+    const timer = setTimeout(reject, 9000)
+    icon.onload = () => { clearTimeout(timer); resolve() }
+    icon.onerror = () => { clearTimeout(timer); reject() }
+    icon.src = url + '/favicon.png?t=' + Date.now()
+  })
+}
+
 async function connect(){
   const message = document.getElementById('status')
   try {
-    const res = await fetch('https://api.github.com/repos/Himanshukrm1173/Youtube-Video-Downloader/contents/route.json?ref=phone-link', {cache:'no-store',signal:AbortSignal.timeout(9000)})
-    if (!res.ok) throw Error()
-    const {url} = JSON.parse(atob((await res.json()).content))
+    const {url} = await route()
     if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(url)) throw Error()
-    await fetch(url+'/_stcore/health',{mode:'no-cors',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(9000)})
+    await checkApp(url)
     location.replace(url+'/')
   } catch {
     message.textContent='Could not reach the phone app. Wait a moment and retry, or use the backup below.'
