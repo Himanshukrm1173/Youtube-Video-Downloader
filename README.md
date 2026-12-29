@@ -1,6 +1,6 @@
 # YouTube Audio Downloader
 
-- [Open the phone app](https://himanshukrm1173.github.io/Youtube-Video-Downloader/) while the host Mac is awake, online and signed in. Bookmark this GitHub Pages link. The bookmark checks the fixed ngrok address and the current Cloudflare address. If ngrok displays its welcome screen, choose **Visit Site**. For a blank screen, go back and select **try Cloudflare instead**.
+- [Open the phone app](https://himanshukrm1173.github.io/Youtube-Video-Downloader/) while the host Mac is awake, online and signed in. Bookmark this GitHub Pages link. The bookmark checks the fixed ngrok address and the current Cloudflare address. If it cannot verify either route, it stays open and retries. Select **Open ngrok directly** to open a new tab, then choose **Visit Site** if prompted. For a blank screen, go back and select **try Cloudflare instead**.
 - [Direct ngrok link](https://bronze-reason-eggnog.ngrok-free.dev/). If ngrok shows its first-visit screen, choose **Visit Site**.
 - [Streamlit Community Cloud app](https://anadownloader.streamlit.app/)
 
@@ -49,6 +49,12 @@ py -3 -m venv .venv
 For optional local password protection, set `APP_PASSWORD` to a private string in `.streamlit/secrets.toml`. The file is ignored by Git. A session can prepare up to ten downloads per hour. The app accepts a single video up to 60 minutes long.
 
 ## Tests
+
+Run the phone bookmark tests offline with Node.js 20 or newer. They simulate browser requests, image events, navigation and timers. No tunnels or npm packages are needed.
+
+```sh
+node --test tests/phone-link.test.mjs
+```
 
 Update yt-dlp, then run the offline suite and the opt-in live suite. FFmpeg and ffprobe are needed for the live MP3 checks.
 
